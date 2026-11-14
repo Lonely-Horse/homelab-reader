@@ -12,10 +12,10 @@
 </head>
 <body>
 
-<!-- ===== 灵动岛导航 ===== -->
+<!-- ===== 页眉导航 ===== -->
 <nav class="nav">
   <a class="brand" href="/dashboard"><span class="dot"></span>Reader</a>
-  <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false">☰</button>
+  <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false"><span class="bars"></span></button>
   <div class="nav-links">
     <a class="nav-link" data-view="overview" href="/dashboard">概览</a>
     <a class="nav-link active" data-view="rss" href="/dashboard/rss">资讯</a>
@@ -29,18 +29,15 @@
 </nav>
 
 <main class="page">
-  <div class="page-head" style="display:flex;align-items:center;gap:14px;">
-    <button class="btn btn-ghost" id="btnBack">← 返回资讯</button>
-  </div>
-
-  <article class="panel" id="itemWrap" style="padding:clamp(18px, 2.6vw, 30px);">
-    <h1 id="itemTitle" style="font-size:clamp(20px, 3vw, 26px);margin-bottom:8px;color:var(--text-primary);"></h1>
-    <div id="itemMeta" style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;font-family:var(--font-sans);"></div>
-    <div id="itemDesc" style="font-size:15px;line-height:1.7;color:var(--text-primary);overflow-wrap:break-word;"></div>
-    <div style="margin-top:24px;">
-      <a id="itemLink" href="#" target="_blank" rel="noopener" class="btn btn-primary" style="display:inline-block;text-decoration:none;">前往原文 ↗</a>
+  <div class="article">
+    <button class="article-back" id="btnBack">← 返回资讯</button>
+    <h1 id="itemTitle"></h1>
+    <div class="article-meta" id="itemMeta"></div>
+    <div class="article-body" id="itemDesc"></div>
+    <div class="article-foot">
+      <a id="itemLink" href="#" target="_blank" rel="noopener" class="btn">前往原文</a>
     </div>
-  </article>
+  </div>
 </main>
 
 <!-- ===== 登录/注册弹窗 ===== -->
@@ -100,7 +97,7 @@ function renderItem() {
   m.textContent = item.pub_date || '';
   d.innerHTML = sanitizeRss(item.description || '<p>（此源未提供正文摘要）</p>');
   l.href = item.url;
-  l.textContent = '前往原文 ↗';
+  l.textContent = '前往原文';
 }
 
 document.addEventListener('DOMContentLoaded', () => {

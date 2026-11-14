@@ -2,8 +2,8 @@ package bootstrap
 
 import (
 	"embed"
-	"homelab-reader/pkg/database"
-	"homelab-reader/pkg/handlers"
+	"homelab-reader/internal/database"
+	"homelab-reader/internal/handlers"
 	"log"
 	"os"
 	"path/filepath"

@@ -3,7 +3,7 @@ package main
 import (
 	"embed"
 	"homelab-reader/bootstrap"
-	"homelab-reader/pkg/handlers"
+	"homelab-reader/internal/handlers"
 	"html/template"
 	"io/fs"
 )

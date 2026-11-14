@@ -1,7 +1,7 @@
 package reader
 
 import (
-	"homelab-reader/pkg/models"
+	"homelab-reader/internal/models"
 	"os"
 )
 

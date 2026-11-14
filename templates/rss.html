@@ -12,10 +12,10 @@
 </head>
 <body>
 
-<!-- ===== 灵动岛导航 ===== -->
+<!-- ===== 页眉导航 ===== -->
 <nav class="nav">
   <a class="brand" href="/dashboard"><span class="dot"></span>Reader</a>
-  <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false">☰</button>
+  <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false"><span class="bars"></span></button>
   <div class="nav-links">
     <a class="nav-link" data-view="overview" href="/dashboard">概览</a>
     <a class="nav-link active" data-view="rss" href="/dashboard/rss">资讯</a>
@@ -28,22 +28,22 @@
   </div>
 </nav>
 
-<main class="page">
-  <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-end;">
+<main class="page" data-col="index">
+  <div class="page-head">
     <div>
-      <div class="page-title">RSS 资讯</div>
-      <div class="page-sub">订阅聚合的资讯源</div>
+      <h1 class="page-title">资讯</h1>
+      <div class="page-sub">订阅聚合在这里按来源排成一份索引。</div>
     </div>
-    <div style="display:flex;gap:10px;">
-      <button class="btn btn-ghost" id="btnRefreshRss">↻ 刷新</button>
-      <button class="btn btn-primary" id="btnAddRss">+ 添加订阅</button>
+    <div class="page-actions">
+      <button class="btn btn-ghost" id="btnRefreshRss">刷新</button>
+      <button class="btn btn-primary" id="btnAddRss">添加订阅</button>
     </div>
   </div>
 
-  <div id="rssFailures" style="display:none;margin-bottom:16px;padding:12px 16px;border:1px solid var(--danger);border-radius:12px;color:var(--danger);font-size:14px;background:var(--accent-soft);"></div>
+  <div class="notice" id="rssFailures" style="display:none;"></div>
 
-  <div class="grid grid-auto" id="rssList"></div>
-  <div class="empty" id="rssEmpty" style="display:none;"><div class="big">📰</div><p>还没有订阅源</p></div>
+  <div class="feed-list" id="rssList"></div>
+  <div class="empty" id="rssEmpty" style="display:none;"></div>
 </main>
 
 <!-- ===== 登录/注册弹窗 ===== -->
@@ -84,11 +84,11 @@
   <div class="modal">
     <button class="x" id="closeDel">✕</button>
     <h2>删除订阅源</h2>
-    <p id="delHint" style="color:var(--text-secondary);margin:6px 0 4px;">确定删除这个订阅源吗？</p>
+    <p class="modal-p" id="delHint">确定删除这个订阅源吗？</p>
     <div class="msg" id="delMsg"></div>
-    <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:20px;">
+    <div class="modal-actions">
       <button class="btn btn-ghost" id="btnCancelDel">取消</button>
-      <button class="btn" id="btnConfirmDel" style="background:var(--danger,#b0453e);color:var(--bg-base,#fbf6f0);">确认删除</button>
+      <button class="btn btn-danger" id="btnConfirmDel">确认删除</button>
     </div>
   </div>
 </div>
@@ -139,18 +139,24 @@ function renderFeeds(feeds) {
   const empty = document.getElementById('rssEmpty');
   if (!feeds.length) {
     wrap.innerHTML = '';
+    empty.innerHTML = '<div class="big"></div><p class="empty-title">还没有订阅源</p><p class="empty-hint">用右上角的「添加订阅」放入第一个 RSS 地址。</p>';
     empty.style.display = 'block';
     return;
   }
   empty.style.display = 'none';
   wrap.innerHTML = feeds.map(f => `
     <div class="feed-card" data-fid="${f.id}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-        <div class="tag feed-cat" style="word-break:break-all;">${escapeHtml(f.category || '未分类')}</div>
-        <button class="btn btn-icon" data-del="${escapeHtml(f.id)}" title="删除订阅源">🗑</button>
+      <div class="feed-row">
+        <div class="feed-main">
+          <span class="feed-cat">${escapeHtml(f.category || '未分类')}</span>
+          <div class="feed-title" data-expand="${escapeHtml(f.id)}">${escapeHtml(f.title)}</div>
+          <a class="feed-link" href="${escapeHtml(f.url)}" target="_blank" rel="noopener">${escapeHtml(f.url)}</a>
+        </div>
+        <div class="feed-actions">
+          <button class="feed-act" data-expand="${escapeHtml(f.id)}">${openedId === f.id ? '收起' : '展开'}</button>
+          <button class="feed-act" data-del="${escapeHtml(f.id)}" aria-label="删除订阅源">移除</button>
+        </div>
       </div>
-      <div class="feed-title" style="margin-top:8px;cursor:pointer;" data-expand="${escapeHtml(f.id)}">${escapeHtml(f.title)}</div>
-      <a class="feed-link" href="${escapeHtml(f.url)}" target="_blank" rel="noopener" style="word-break:break-all;">${escapeHtml(f.url)}</a>
       <div class="rss-items-wrap">${openedId === f.id ? itemsBlock(f.id) : ''}</div>
     </div>`).join('');
   wrap.querySelectorAll('[data-del]').forEach(btn =>
@@ -195,7 +201,7 @@ function renderFailures(failures) {
   const el = document.getElementById('rssFailures');
   if (!failures || !failures.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
   el.style.display = 'block';
-  el.innerHTML = '<strong style="font-family:var(--font-sans);">部分订阅源更新失败：</strong><ul style="margin:6px 0 0 18px;">' +
+  el.innerHTML = '<strong>部分订阅源更新失败：</strong><ul>' +
     failures.map(f => `<li>${escapeHtml(f.url)} — ${escapeHtml(f.error)}</li>`).join('') + '</ul>';
 }
 
@@ -206,14 +212,14 @@ async function loadRss() {
     const r = await jfetch(API.rss);
     if (!r.ok) {
       renderFeeds([]);
-      empty.innerHTML = '<div class="big">🔒</div><p>请先登录查看资讯</p>';
+      empty.innerHTML = '<div class="big"></div><p class="empty-title">资讯未解锁</p><p class="empty-hint">登录后即可查看你的订阅源。</p>';
       empty.style.display = 'block';
       return;
     }
     renderFeeds(asArray(r.body));
   } catch (e) {
     renderFeeds([]);
-    empty.innerHTML = '<div class="big">⚠️</div><p>加载失败</p>';
+    empty.innerHTML = '<div class="big"></div><p class="empty-title">没能读到订阅</p><p class="empty-hint">检查服务是否在运行，然后刷新页面。</p>';
     empty.style.display = 'block';
   }
 }

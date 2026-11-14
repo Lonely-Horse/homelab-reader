@@ -12,10 +12,10 @@
 </head>
 <body>
 
-<!-- ===== 灵动岛导航 ===== -->
+<!-- ===== 页眉导航 ===== -->
 <nav class="nav">
   <a class="brand" href="/dashboard"><span class="dot"></span>Reader</a>
-  <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false">☰</button>
+  <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false"><span class="bars"></span></button>
   <div class="nav-links">
     <a class="nav-link active" data-view="overview" href="/dashboard">概览</a>
     <a class="nav-link" data-view="rss" href="/dashboard/rss">资讯</a>
@@ -29,21 +29,25 @@
 </nav>
 
 <main class="page">
-  <div class="welcome">
-    <h2 id="welcomeTitle">欢迎回来 👋</h2>
-    <p id="welcomeSub">登录后查看你的书房概况…</p>
-  </div>
-
-  <div class="grid grid-3" id="stats" style="margin-bottom:22px;">
-    <div class="stat"><h3>书架藏书</h3><div class="num" id="statBooks">–</div></div>
-    <div class="stat"><h3>RSS 订阅</h3><div class="num" id="statRss">–</div></div>
-    <div class="stat"><h3>当前用户</h3><div class="num" id="statUser" style="font-size:22px;white-space:nowrap;">未登录</div></div>
-  </div>
-
-  <div class="panel">
-    <h3 style="margin-bottom:10px;">关于本应用</h3>
-    <blockquote>homelab-reader 运行于你的 homelab，数据与书籍完全自主掌控。使用 Go 标准库 + SQLite 构建，支持白天 / 黑夜阅读模式。</blockquote>
-  </div>
+  <section class="title-page">
+    <div class="plate" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none">
+        <path d="M16 3.5 20.5 16 16 28.5 11.5 16 16 3.5Z" stroke="currentColor" stroke-width="1.1"/>
+        <path d="M16 10.5 18 16l-2 5.5-2-5.5 2-5.5Z" fill="currentColor" opacity=".55"/>
+        <path d="M3 16h5.5M23.5 16H29" stroke="currentColor" stroke-width="1.1"/>
+      </svg>
+    </div>
+    <h1 id="welcomeTitle">欢迎回来</h1>
+    <p class="title-sub" id="welcomeSub">登录后查看你的书房概况。</p>
+    <div class="colophon-line">
+      <span><b id="statBooks">–</b>册藏书</span>
+      <span><b id="statRss">–</b>个订阅</span>
+      <span>读者 <span class="who" id="statUser">未登录</span></span>
+    </div>
+    <p class="title-note">
+      书与订阅都存放在这台机器上，不上传、不追踪。阅读时可按 <a href="/dashboard/books">书架</a> 取书，或到 <a href="/dashboard/rss">资讯</a> 展开今天的条目。
+    </p>
+  </section>
 </main>
 
 <!-- ===== 登录/注册弹窗 ===== -->
@@ -77,11 +81,11 @@
     const welcome = document.getElementById('welcomeTitle');
     const sub = document.getElementById('welcomeSub');
     if (name) {
-      welcome.textContent = '欢迎回来，' + name + ' 👋';
-      sub.textContent = `你的书房共有 ${bc === '–' ? 0 : bc} 本书、${rc === '–' ? 0 : rc} 个订阅源。`;
+      welcome.textContent = '欢迎回来，' + name;
+      sub.textContent = `你的书房有 ${bc === '–' ? 0 : bc} 本书、${rc === '–' ? 0 : rc} 个订阅源。`;
       document.getElementById('statUser').textContent = name;
     } else {
-      welcome.textContent = '欢迎使用 homelab-reader 👋';
+      welcome.textContent = '书房已就绪';
       sub.textContent = '登录后即可管理书架与订阅。';
     }
   }

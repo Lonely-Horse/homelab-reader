@@ -2,7 +2,7 @@ package middleware
 
 import (
 	"context"
-	"homelab-reader/pkg/database"
+	"homelab-reader/internal/database"
 	"net/http"
 	"time"
 )

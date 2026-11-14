@@ -2,9 +2,9 @@ package handlers
 
 import (
 	"encoding/json"
-	"homelab-reader/pkg/database"
-	"homelab-reader/pkg/models"
-	"homelab-reader/pkg/rss"
+	"homelab-reader/internal/database"
+	"homelab-reader/internal/models"
+	"homelab-reader/internal/rss"
 	"net/http"
 	"strconv"
 	"strings"

@@ -3,7 +3,7 @@ package rss
 import (
 	"encoding/xml"
 	"fmt"
-	"homelab-reader/pkg/models"
+	"homelab-reader/internal/models"
 	"io"
 	"net/http"
 	"strings"

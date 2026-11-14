@@ -3,8 +3,8 @@ package bootstrap
 import (
 	"embed"
 	"flag"
-	"homelab-reader/pkg/handlers"
-	"homelab-reader/pkg/middleware"
+	"homelab-reader/internal/handlers"
+	"homelab-reader/internal/middleware"
 	"log"
 	"net/http"
 	"time"

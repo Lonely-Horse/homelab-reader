@@ -1,0 +1,51 @@
+# ============================================================
+# 构建上下文排除清单
+# 原则：builder 阶段只需要 4 样东西
+#   go.mod / go.sum / *.go 源码 / templates(embed 必需)
+# 其余一律不进 context —— 既缩体积，也避免把私人数据烤进镜像层
+# ============================================================
+
+# --- 私人数据：绝对不能进镜像层（即使只是 builder 也不会进最终镜像，
+#     但 build context 会先被完整打包发送给 daemon，磁盘与日志里都可能留痕）---
+data/
+books/
+*.db
+*.db-wal
+*.db-shm
+
+# --- 版本控制与工作区元数据 ---
+.git/
+.gitignore
+.gitattributes
+
+# --- 与镜像构建无关的工程文件 ---
+Dockerfile
+Dockerfile.*
+docker-compose.yml
+docker-compose.*.yml
+.dockerignore
+README.md
+LICENSE
+
+# --- Trae / 编辑器 / 临时分享包 ---
+.trae-html-share-packages/
+.trae/
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# --- 本地构建产物与日志 ---
+homelab-reader
+homelab-blog
+*.log
+*.out
+tmp/
+dist/
+build/
+
+# --- Go 相关本地缓存（容器内会重新下载，别把宿主的带进去）---
+vendor/
+go.work
+go.work.sum

@@ -12,10 +12,10 @@
 </head>
 <body>
 
-<!-- ===== 灵动岛导航 ===== -->
+<!-- ===== 页眉导航 ===== -->
 <nav class="nav">
   <a class="brand" href="/dashboard"><span class="dot"></span>Reader</a>
-  <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false">☰</button>
+  <button class="nav-toggle" id="navToggle" aria-label="菜单" aria-expanded="false"><span class="bars"></span></button>
   <div class="nav-links">
     <a class="nav-link" data-view="overview" href="/dashboard">概览</a>
     <a class="nav-link" data-view="rss" href="/dashboard/rss">资讯</a>
@@ -28,23 +28,31 @@
   </div>
 </nav>
 
-<main class="page">
+<main class="page" data-col="colophon">
   <div class="page-head">
-    <div class="page-title">我的</div>
-    <div class="page-sub">账户信息与偏好</div>
+    <div>
+      <h1 class="page-title">我的</h1>
+      <div class="page-sub">账户、偏好，以及这台机器的说明。</div>
+    </div>
   </div>
 
-  <div class="panel" id="profilePanel">
-    <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;">
-      <div class="avatar" id="profileAvatar" style="width:52px;height:52px;font-size:22px;">?</div>
+  <div class="colophon" id="profilePanel">
+    <div class="colophon-head">
+      <div class="avatar" id="profileAvatar">?</div>
       <div>
-        <div style="font-weight:800;font-size:18px;" id="profileUser">未登录</div>
-        <div style="color:var(--text-dim);font-size:13px;" id="profileStatus">登录后同步你的书房数据</div>
+        <div class="colophon-name" id="profileUser">未登录</div>
+        <div class="colophon-status" id="profileStatus">登录后同步你的书房数据</div>
       </div>
     </div>
-    <div class="book-meta" style="font-size:13px;color:var(--text-dim);">
-      阅读进度与偏好设置在本地浏览器保存，随主题切换实时生效。
+    <div class="colophon-list">
+      <div class="colophon-row"><span>数据位置</span><span>这台 homelab 的本地磁盘</span></div>
+      <div class="colophon-row"><span>阅读进度</span><span>打开书籍时自动记录</span></div>
+      <div class="colophon-row"><span>外观与字号</span><span>保存在当前浏览器</span></div>
+      <div class="colophon-row"><span>构建</span><span>Go 标准库 · SQLite</span></div>
     </div>
+    <p class="colophon-note">
+      没有云端账户，也没有阅读统计上报。你在这里读到的每一页，都只经过这台机器。
+    </p>
   </div>
 </main>
 
@@ -79,7 +87,7 @@
       avatar.textContent = name.slice(0, 1).toUpperCase();
     } else {
       user.textContent = '未登录';
-      status.textContent = '登录后同步你的书房数据';
+      status.textContent = '本地访客 · 登录后管理书房';
       avatar.textContent = '?';
     }
   }

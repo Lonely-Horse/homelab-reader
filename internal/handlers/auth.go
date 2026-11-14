@@ -3,9 +3,9 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
-	"homelab-reader/pkg/auth"
-	"homelab-reader/pkg/database"
-	"homelab-reader/pkg/models"
+	"homelab-reader/internal/auth"
+	"homelab-reader/internal/database"
+	"homelab-reader/internal/models"
 	"log"
 	"net/http"
 	"strings"

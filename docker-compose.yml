@@ -1,0 +1,12 @@
+services:
+  homelab-blog:
+    image: 100.64.0.4:5000/homelab-reader:latest
+    container_name: homelab-reader
+    ports:
+      - "100.64.0.1:8087:8087"
+    volumes:
+      - ./data:/app/data
+      - ./books:/app/books
+    environment:
+      - TZ=Asia/Shanghai
+    restart: unless-stopped

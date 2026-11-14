@@ -4,10 +4,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"homelab-reader/pkg/database"
-	"homelab-reader/pkg/middleware"
-	"homelab-reader/pkg/models"
-	"homelab-reader/pkg/reader"
+	"homelab-reader/internal/database"
+	"homelab-reader/internal/middleware"
+	"homelab-reader/internal/models"
+	"homelab-reader/internal/reader"
 	"io"
 	"log"
 	"net/http"
@@ -30,7 +30,7 @@ func GetBooksHandler(w http.ResponseWriter, r *http.Request) {
 	var createdAt time.Time
 	var books []models.Book
 	userID := r.Context().Value(middleware.UserIDKey).(int64)
-	query := "SELECT * FROM books WHERE user_id = ? ORDER BY id ASC"
+	query := "SELECT id,title,filepath,format,size,created_at FROM books WHERE user_id = ? ORDER BY id ASC"
 	rows, err := database.DB.Query(query, userID)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
