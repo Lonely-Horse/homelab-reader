@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"homelab-reader/internal/database"
 	"homelab-reader/internal/middleware"
 	"homelab-reader/internal/models"
@@ -13,148 +15,128 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"time"
 )
 
 func GetBooksHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		w.Write([]byte("The method isn't Get"))
+		fail(w, http.StatusMethodNotAllowed, "The method isn't Get")
 		return
 	}
 
-	var id, size int64
-	var title, filePath, format string
-	var createdAt time.Time
-	var books []models.Book
 	userID := r.Context().Value(middleware.UserIDKey).(int64)
-	query := "SELECT id,title,filepath,format,size,created_at FROM books WHERE user_id = ? ORDER BY id ASC"
+	query := `SELECT b.id,b.title,b.filepath,b.format,b.size,
+	                 COALESCE(b.encoding,''),COALESCE(p.percent,0),COALESCE(p.pos,0),b.created_at
+	          FROM books b
+	          LEFT JOIN book_progress p ON p.book_id = b.id AND p.user_id = b.user_id
+	          WHERE b.user_id = ?
+	          ORDER BY b.id ASC`
 	rows, err := database.DB.Query(query, userID)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("The database didn't select"))
+		fail(w, http.StatusInternalServerError, "The database didn't select")
 		return
 	}
 	defer rows.Close()
 
+	books := []models.Book{}
 	for rows.Next() {
-		err := rows.Scan(&id, &title, &filePath, &format, &size, &createdAt)
+		var b models.Book
+		err := rows.Scan(&b.ID, &b.Title, &b.FilePath, &b.Format, &b.Size,
+			&b.Encoding, &b.Progress, &b.ProgressPos, &b.CreatedAt)
 		if err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			w.Write([]byte("The rows didn't scan"))
+			fail(w, http.StatusInternalServerError, "The rows didn't scan")
 			return
 		}
-
-		books = append(books, models.Book{
-			ID:        id,
-			Title:     title,
-			FilePath:  filePath,
-			Format:    format,
-			Size:      size,
-			CreatedAt: createdAt,
-		})
+		books = append(books, b)
 	}
-
-	err = rows.Err()
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("The rows Scan have problem"))
+	if err := rows.Err(); err != nil {
+		fail(w, http.StatusInternalServerError, "The rows Scan have problem")
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(&books)
-
 }
 
 func UploadBooksHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		w.Write([]byte("The Method isn't Post"))
+		fail(w, http.StatusMethodNotAllowed, "The Method isn't Post")
 		return
 	}
 
 	userID := r.Context().Value(middleware.UserIDKey).(int64)
 	r.Body = http.MaxBytesReader(w, r.Body, 20<<20)
-
-	err := r.ParseMultipartForm(20 * 1024 * 1024)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("The multipart is too big"))
+	if err := r.ParseMultipartForm(20 << 20); err != nil {
+		fail(w, http.StatusInternalServerError, "The multipart is too big")
 		return
 	}
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The file didn't find"))
+		fail(w, http.StatusBadRequest, "The file didn't find")
 		return
 	}
 	defer file.Close()
 
 	name := filepath.Base(header.Filename)
 	ext := strings.ToLower(filepath.Ext(name))
-	if ext != ".txt" && ext != ".epub" {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("Only .txt or .epub allowed"))
+	if ext != ".txt" { // 本版只收 TXT，EPUB 留在旧库但不可在线阅读
+		fail(w, http.StatusBadRequest, "Only .txt allowed")
 		return
 	}
 
 	token := make([]byte, 16)
-	_, err = io.ReadFull(rand.Reader, token)
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The read have some problem"))
+	if _, err := io.ReadFull(rand.Reader, token); err != nil {
+		fail(w, http.StatusBadRequest, "The read have some problem")
 		return
 	}
-
 	filename := "book-" + hex.EncodeToString(token) + ext
 
-	err = os.MkdirAll("books", 0o755)
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The dir didn't create"))
+	if err := os.MkdirAll("books", 0o755); err != nil {
+		fail(w, http.StatusBadRequest, "The dir didn't create")
 		return
 	}
-
 	dst, err := os.Create(filepath.Join("books", filename))
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The file didn't create"))
+		fail(w, http.StatusBadRequest, "The file didn't create")
 		return
 	}
 	defer dst.Close()
-
-	_, err = io.Copy(dst, file)
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The file didn't copy"))
+	if _, err := io.Copy(dst, file); err != nil {
+		fail(w, http.StatusBadRequest, "The file didn't copy")
 		return
 	}
 
-	info, err := os.Stat(filepath.Join("books", filename))
+	filePath := filepath.Join("books", filename)
+	info, err := os.Stat(filePath)
 	if err != nil {
 		log.Printf("stat failed: %v", err)
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The file stat have problem"))
+		fail(w, http.StatusBadRequest, "The file stat have problem")
 		return
 	}
 
-	size := info.Size()
-	filePath := filepath.Join("books", filename)
-	query := "INSERT INTO books (title,user_id,filepath,format,size,created_at) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)"
-	title := filepath.Base(name)
+	// 空文件/纯空白/不可读的 TXT 直接拒绝：删掉已落盘的文件，不写库。
+	t, err := reader.Load(filePath)
+	if err != nil {
+		log.Printf("upload reject %s: %v", filePath, err)
+		os.Remove(filePath)
+		reader.Invalidate(filePath)
+		fail(w, http.StatusBadRequest, "The file is empty or unreadable")
+		return
+	}
 
-	res, err := database.DB.Exec(query, title, userID, filePath, ext, size)
+	res, err := database.DB.Exec(
+		"INSERT INTO books (title,user_id,filepath,format,size,encoding,created_at) VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP)",
+		name, userID, filePath, ext, info.Size(), t.Encoding)
 	if err != nil {
 		log.Printf("insert failed: %v", err)
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The file stat have problem"))
+		os.Remove(filePath)
+		reader.Invalidate(filePath)
+		fail(w, http.StatusInternalServerError, "The database didn't insert")
 		return
 	}
 	newID, _ := res.LastInsertId()
+	log.Printf("upload book=%d encoding=%s total=%d", newID, t.Encoding, len(t.Data))
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -163,49 +145,43 @@ func UploadBooksHandler(w http.ResponseWriter, r *http.Request) {
 
 func DeleteBooksHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		w.Write([]byte("The Method isn't delete"))
+		fail(w, http.StatusMethodNotAllowed, "The Method isn't delete")
 		return
 	}
+	id, ok := parseBookID(w, r)
+	if !ok {
+		return
+	}
+	userID := r.Context().Value(middleware.UserIDKey).(int64)
 
-	idstr := r.PathValue("id")
-	id, err := strconv.ParseInt(idstr, 10, 64)
+	var filePath string
+	err := database.DB.QueryRow("SELECT filepath FROM books WHERE id = ? AND user_id = ?", id, userID).Scan(&filePath)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The string switch to int failed"))
+		if errors.Is(err, sql.ErrNoRows) {
+			w.WriteHeader(http.StatusNotFound)
+		} else {
+			fail(w, http.StatusInternalServerError, "The database didn't select")
+		}
 		return
 	}
 
-	userID := r.Context().Value(middleware.UserIDKey)
-
-	var filepath string
-	query1 := "SELECT filepath FROM books WHERE id = ? AND user_id = ?"
-	err = database.DB.QueryRow(query1, id, userID).Scan(&filepath)
+	result, err := database.DB.Exec("DELETE FROM books WHERE id = ? AND user_id = ?", id, userID)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("The database didn't select"))
+		fail(w, http.StatusInternalServerError, "The database didn't delete")
 		return
 	}
-
-	query2 := "DELETE FROM books WHERE id = ? AND user_id = ?"
-	result, err := database.DB.Exec(query2, id, userID)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-
 	rows, _ := result.RowsAffected()
 	if rows == 0 {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
 
-	err = os.Remove(filepath)
-	if err != nil && !os.IsNotExist(err) {
-		w.WriteHeader(http.StatusInternalServerError)
+	// 行已删，先清缓存再删文件：删文件失败也不会留下占 LRU 的缓存条目。
+	reader.Invalidate(filePath)
+	if err := os.Remove(filePath); err != nil && !os.IsNotExist(err) {
+		fail(w, http.StatusInternalServerError, "The file didn't remove")
 		return
 	}
-
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -216,76 +192,6 @@ func BooksHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		UploadBooksHandler(w, r)
 	default:
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		w.Write([]byte("The method not allowed"))
-		return
+		fail(w, http.StatusMethodNotAllowed, "The method not allowed")
 	}
-}
-
-func GetBookContentHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		w.Write([]byte("The Method isn't Get"))
-		return
-	}
-
-	//获取到地址中的id，并转换为int
-	parts := strings.Split(r.URL.Path, "/")
-
-	idstr := parts[len(parts)-2]
-	id, err := strconv.ParseInt(idstr, 10, 64)
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The string switch to int failed"))
-		return
-	}
-
-	userID := r.Context().Value(middleware.UserIDKey).(int64)
-
-	var filePath string
-	query := "SELECT filepath FROM books WHERE id = ? AND user_id = ?"
-	err = database.DB.QueryRow(query, id, userID).Scan(&filePath)
-	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
-		w.Write([]byte("The rows scan failed"))
-		return
-	}
-
-	offset, err := strconv.ParseInt(r.URL.Query().Get("offset"), 10, 64)
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The string switch to int failed"))
-		return
-	}
-	length, err := strconv.ParseInt(r.URL.Query().Get("length"), 10, 64)
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The string switch to int failed"))
-		return
-	}
-	if length > 1<<20 {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The length too big"))
-		return
-	}
-
-	validBuf, err := reader.ReadTXTChunk(filePath, offset, length)
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("The readtxtchunk failed"))
-		return
-	}
-
-	fi, err := os.Stat(filePath)
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("The stat failed"))
-		return
-	}
-
-	end := offset+int64(len(validBuf)) >= fi.Size()
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(models.ContentResp{Content: string(validBuf), IsEnd: end})
-
 }

@@ -40,7 +40,11 @@ func MuxRoutes(s *handlers.AppServer, tmplFS embed.FS) *http.ServeMux {
 
 	mux.HandleFunc("/api/books", middleware.AuthMiddleware(handlers.BooksHandler))
 	mux.HandleFunc("/api/books/{id}", middleware.AuthMiddleware(handlers.DeleteBooksHandler))
+	// deprecated：旧前端仍调用；新前端使用 /meta + /text。
 	mux.HandleFunc("/api/books/{id}/content", middleware.AuthMiddleware(handlers.GetBookContentHandler))
+	mux.HandleFunc("/api/books/{id}/meta", middleware.AuthMiddleware(handlers.GetBookMetaHandler))
+	mux.HandleFunc("/api/books/{id}/text", middleware.AuthMiddleware(handlers.GetBookTextHandler))
+	mux.HandleFunc("/api/books/{id}/progress", middleware.AuthMiddleware(handlers.ProgressHandler))
 	mux.Handle("/templates/", http.FileServer(http.FS(tmplFS)))
 
 	mux.HandleFunc("/", handlers.IndexRedirect)
@@ -50,6 +54,7 @@ func MuxRoutes(s *handlers.AppServer, tmplFS embed.FS) *http.ServeMux {
 func InitServer(s *handlers.AppServer, tmplFS embed.FS) {
 	var addr string
 	flag.StringVar(&addr, "addr", "0.0.0.0:8087", "地址")
+	flag.Parse()
 
 	mux := MuxRoutes(s, tmplFS)
 

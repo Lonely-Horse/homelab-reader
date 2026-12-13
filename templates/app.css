@@ -1302,3 +1302,58 @@ main.page {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================
+   书架增量：进度细条 / 继续阅读 / TXT 标记 / 导航 active 圆点
+   （reader 正文与 chrome 在 reader.css / reader-ui.css）
+   ============================================================ */
+.book-card { position: relative; }
+.book-progress {
+  height: 2px;
+  margin: 10px 0 7px;
+  background: var(--rule-soft);
+  overflow: hidden;
+}
+.book-progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width .3s ease;
+}
+.book-cont {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  letter-spacing: .07em;
+  color: var(--muted);
+}
+.book-card.has-progress .book-cont { color: var(--accent); }
+.book-enc {
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+@media (hover: hover) {
+  .book-card:hover .book-progress i { background: var(--accent-ink); }
+}
+.nav-link.active::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateX(-50%);
+}
+@media (max-width: 760px) {
+  .nav-link.active::before { display: none; }
+  .nav {
+    padding-top: max(13px, env(safe-area-inset-top));
+    padding-left: max(18px, env(safe-area-inset-left));
+    padding-right: max(18px, env(safe-area-inset-right));
+  }
+  .book-cont { font-size: 11px; }
+}

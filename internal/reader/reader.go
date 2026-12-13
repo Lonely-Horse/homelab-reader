@@ -1,72 +1,108 @@
 package reader
 
 import (
-	"homelab-reader/internal/models"
+	"errors"
 	"os"
+	"strings"
 )
 
-func ReadTXTChunk(filePath string, offset int64, length int64) ([]byte, error) {
-	file, err := os.Open(filePath)
+// 段落模式：有的 TXT 每行就是一段（老盗版书常见），
+// 有的用空行分隔段落、段内用单换行硬折行（新排版的 TXT）。
+const (
+	ParaLine  = "line"
+	ParaBlank = "blank"
+)
+
+type Chapter struct {
+	Title string `json:"title"`
+	Pos   int64  `json:"pos"` // 该章节标题在规范化文本中的字节偏移
+}
+
+type Text struct {
+	Data     []byte // 规范化后的 UTF-8 文本；所有偏移都基于它
+	Encoding string
+	ParaMode string
+	Chapters []Chapter
+}
+
+type Toc struct {
+	Total    int64     `json:"total"`
+	Encoding string    `json:"encoding"`
+	ParaMode string    `json:"para_mode"`
+	Chapters []Chapter `json:"chapters"`
+}
+
+var errEmptyBook = errors.New("book is empty")
+
+// Load 读取并规范化一本书。传进来的 path 可以是旧文件（GBK/UTF-16），
+// 返回值中的 Data 一定是 UTF-8 + 统一换行后的文本。
+// 解码 + 规范化的结果按 path+mtime+size 缓存（见 cache.go）。
+func Load(path string) (*Text, error) {
+	fi, err := os.Stat(path)
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
-
-	if length <= 0 {
-		length = 1
+	if t := cacheGet(path, fi.ModTime(), fi.Size()); t != nil {
+		return t, nil
 	}
 
-	// 向前多读 3 字节，以便把 offset 处被切断的半个 UTF-8 字符补完整
-	readFrom := offset - 3
-	if readFrom < 0 {
-		readFrom = 0
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
 	}
-	buf := make([]byte, length+3)
-	n, _ := file.ReadAt(buf, readFrom)
-	data := buf[:n]
-	if len(data) == 0 {
-		return data, nil
+	if len(raw) == 0 {
+		return nil, errEmptyBook
 	}
 
-	// 起点对齐：跳过前导的 UTF-8 续字节（0x80~0xBF），保证从完整字符开头返回
-	lead := 0
-	for lead < len(data) && (data[lead]&0xC0) == 0x80 {
-		lead++
+	dec := Decode(raw)
+	text := Normalize(dec.Text)
+	if strings.TrimSpace(text) == "" {
+		return nil, errEmptyBook
 	}
-	data = data[lead:]
 
-	// 终点对齐：找到最后一个完整字符的末尾下标
-	// 注意：完整字符的末尾也可能是续字节，需先定位 rune 起始再判断是否完整
-	s := len(data) - 1
-	for s >= 0 && (data[s]&0xC0) == 0x80 {
-		s--
+	t := &Text{
+		Data:     []byte(text),
+		Encoding: dec.Encoding,
+		ParaMode: detectParaMode([]byte(text)),
 	}
-	if s < 0 {
-		return nil, nil // 全为续字节，无有效字符
-	}
-	b := data[s]
-	var need int
-	switch {
-	case b&0xF8 == 0xF0:
-		need = 4
-	case b&0xF0 == 0xE0:
-		need = 3
-	case b&0xE0 == 0xC0:
-		need = 2
-	default:
-		need = 1 // ASCII
-	}
-	if s+need > len(data) {
-		return data[:s], nil // 该字符不完整，去掉它的残留字节
-	}
-	return data[:s+need], nil
+	t.Chapters = buildTOC(t.Data)
+	cachePut(path, fi.ModTime(), fi.Size(), t)
+	return t, nil
 }
 
-func ValidBook(books []models.Book) bool {
-	for _, book := range books {
-		if book.Title == "" || book.FilePath == "" || book.Format == "" || book.Size == 0 {
-			return false
-		}
+func (t *Text) Toc() Toc {
+	chapters := t.Chapters
+	if chapters == nil {
+		chapters = []Chapter{}
 	}
-	return true
+	return Toc{
+		Total:    int64(len(t.Data)),
+		Encoding: t.Encoding,
+		ParaMode: t.ParaMode,
+		Chapters: chapters,
+	}
+}
+
+func (t *Text) Percent(pos int64) float64 {
+	if len(t.Data) == 0 {
+		return 0
+	}
+	if pos < 0 {
+		pos = 0
+	}
+	if pos > int64(len(t.Data)) {
+		pos = int64(len(t.Data))
+	}
+	return float64(pos) * 100 / float64(len(t.Data))
+}
+
+// ReadTXTChunk 保留旧接口：按 UTF-8 安全边界返回一段文本。
+// 旧客户端仍可调用 /api/books/{id}/content，但建议使用 /text 窗口接口。
+func ReadTXTChunk(path string, offset, length int64) ([]byte, error) {
+	t, err := Load(path)
+	if err != nil {
+		return nil, err
+	}
+	chunk, _, _, _ := t.Range(offset, length)
+	return chunk, nil
 }
